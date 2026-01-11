@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CK Survey (Adaptive)</title>
+  <style>
+    :root{
+      --bg:#0b0c10; --panel:#11131a; --panel2:#0f1117; --text:#e7e7ea; --muted:#a5a7b2; --line:#262a36;
+      --good:#2ecc71; --bad:#e74c3c; --neutral:#c9b458; --pri:#9ad0ff;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:var(--bg);color:var(--text);}
+    a{color:var(--pri);text-decoration:none}
+    a:hover{text-decoration:underline}
+    .app{display:grid;grid-template-columns:360px 1fr;height:100vh}
+    .sidebar{border-right:1px solid var(--line);background:var(--panel2);display:flex;flex-direction:column;min-width:300px}
+    .main{display:flex;flex-direction:column;padding:18px;gap:14px;overflow:auto}
+    .topbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .group{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .btn{background:#1a1f2b;border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:10px;cursor:pointer}
+    .btn:hover{border-color:#3a3f52}
+    .btn.primary{background:#17314a;border-color:#2a577f}
+    .btn.good{background:#133321;border-color:#245a3b}
+    .btn.bad{background:#3a1720;border-color:#7a2a3f}
+    .btn.neutral{background:#2d2a16;border-color:#6c6130}
+    .btn.ghost{background:transparent}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:#151823;color:var(--muted);font-size:12px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;max-width:980px}
+    .card h1{margin:0 0 10px 0;font-size:20px;line-height:1.35}
+    .meta{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0 0}
+    .keywords,.ref{margin-top:10px;color:var(--muted);font-size:13px;line-height:1.5}
+    .controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+    .progress{color:var(--muted);font-size:13px}
+    .treeHead{padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+    .treeHead h2{margin:0;font-size:14px;color:var(--muted);font-weight:600}
+    .treeHead .small{margin-top:6px;color:var(--muted);font-size:12px}
+    .tree{padding:10px 8px 14px;overflow:auto}
+    .node{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;margin:2px 6px;border-radius:12px;cursor:pointer}
+    .node:hover{background:#131726}
+    .node.active{outline:1px solid #3a3f52;background:#131726}
+    .dot{width:10px;height:10px;border-radius:999px;margin-top:4px;background:#3a3f52;flex:0 0 auto}
+    .dot.a{background:var(--good)}
+    .dot.d{background:var(--bad)}
+    .dot.n{background:var(--neutral)}
+    .dot.s{background:#f1c40f}
+    .label{flex:1}
+    .label .id{font-size:11px;color:var(--muted)}
+    .label .txt{font-size:12px;line-height:1.35;margin-top:2px;color:var(--text)}
+    .indent-1{padding-left:8px}
+    .indent-2{padding-left:22px}
+    .indent-3{padding-left:36px}
+    .panelRow{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:980px}
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:140px}
+    .panel h3{margin:0 0 10px 0;font-size:14px;color:var(--muted);font-weight:700;letter-spacing:.2px}
+    .opt{border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0;background:#121523;cursor:pointer}
+    .opt:hover{border-color:#3a3f52}
+    .opt .t{font-size:13px;line-height:1.35}
+    .opt .k{margin-top:6px;color:var(--muted);font-size:12px}
+    .opt .r{margin-top:6px;color:var(--muted);font-size:12px}
+    details{border:1px solid var(--line);border-radius:14px;padding:10px;background:#101320}
+    summary{cursor:pointer;color:var(--muted);font-weight:700}
+    .scrollBox{max-height:320px;overflow:auto;padding-right:6px;margin-top:10px}
+    .groupTitle{margin:12px 0 6px 0;color:var(--muted);font-size:12px;font-weight:700}
+    input[type="file"]{display:none}
+    @media (max-width: 980px){
+      .app{grid-template-columns:1fr}
+      .panelRow{grid-template-columns:1fr}
+      .sidebar{height:auto;min-width:auto}
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="treeHead">
+      <h2>Path</h2>
+      <div class="small" id="treeSummary">Loading…</div>
+    </div>
+    <div class="tree" id="tree"></div>
+    <div class="treeHead" style="border-top:1px solid var(--line); border-bottom:none;">
+      <div class="small">Progress saves locally. Export to share results.</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="group">
+        <button class="btn primary" id="btnBack">Back</button>
+        <span class="progress" id="progressText"></span>
+      </div>
+      <div class="group">
+        <label class="btn" for="fileInput">Upload CSV</label>
+        <input id="fileInput" type="file" accept=".csv,text/csv" />
+        <button class="btn" id="btnReset">Reset</button>
+        <button class="btn" id="btnExport">Export JSON</button>
+      </div>
+    </div>
+
+    <div class="card" id="card">
+      <h1 id="statement">Loading…</h1>
+      <div class="meta" id="meta"></div>
+      <div class="keywords" id="keywords"></div>
+      <div class="ref" id="ref"></div>
+
+      <div class="controls">
+        <button class="btn good" id="btnAgree">Agree</button>
+        <button class="btn bad" id="btnDisagree">Disagree</button>
+        <button class="btn neutral" id="btnNeutral">Neutral</button>
+        <button class="btn" id="btnSkip">Skip</button>
+      </div>
+    </div>
+
+    <div class="panelRow">
+      <div class="panel">
+        <h3 id="primaryTitle">Next (primary)</h3>
+        <div id="primaryList"></div>
+      </div>
+
+      <div class="panel">
+        <h3 id="altTitle">Alternative answers (scroll)</h3>
+        <div id="altWrap"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+/**
+ * CSV columns required:
+ * RootKey,NodeID,ParentNodeID,Level,Side,CK_Focus_ID,CK_Focus_Name,CK_L1_ID,CK_L1_Name,StatementText,Keywords,PrimaryReferenceURL
+ *
+ * Paste your full CSV here OR upload.
+ */
+const DATA_CSV = `RootKey,NodeID,ParentNodeID,Level,Side,CK_Focus_ID,CK_Focus_Name,CK_L1_ID,CK_L1_Name,StatementText,Keywords,PrimaryReferenceURL
+HOME_BIRTH_RISK,HOME_BIRTH_RISK:H,,1,BOTH,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because the benefit of being at home is outweighed by the chance of rare but catastrophic harm to mother or baby.","home birth, risk, safety, mother, baby, complications, emergency, hospital, midwife, outcomes",https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/04/planned-home-birth
+`; // RootKey,NodeID,ParentNodeID,Level,Side,CK_Focus_ID,CK_Focus_Name,CK_L1_ID,CK_L1_Name,StatementText,Keywords,PrimaryReferenceURL
+HOME_BIRTH_RISK,H,,1,BOTH,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because the benefit of being at home is outweighed by the chance of rare but catastrophic harm to mother or baby.","home birth, risk, safety, mother, baby, complications, emergency, hospital, midwife, outcomes",https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/04/planned-home-birth
+
+HOME_BIRTH_RISK,Y1,H,2,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because when emergencies happen, minutes matter and transfer time is an unacceptable safety margin.","home birth, risk, safety, complications, emergency, transfer, time-critical, hospital, outcomes",https://www.nhs.uk/pregnancy/labour-and-birth/where-to-give-birth-the-options/
+HOME_BIRTH_RISK,Y2,H,2,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because first-time mothers face higher rates of adverse neonatal outcomes compared with planned hospital birth.","home birth, risk, baby, outcomes, first birth, neonatal, complications, safety, hospital",https://www.bmj.com/content/343/bmj.d7400
+HOME_BIRTH_RISK,Y3,H,2,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because the setting cannot reliably deliver the same monitoring, escalation, and emergency capabilities as an obstetric unit.","home birth, risk, safety, monitoring, escalation, emergency, obstetric unit, hospital, outcomes",https://ranzcog.edu.au/wp-content/uploads/Home-Births.pdf
+HOME_BIRTH_RISK,Y4,H,2,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because safety depends on system integration and credentialing that are inconsistent in practice.","home birth, risk, safety, integration, credentialing, midwife, standards, transfer, reliability",https://ranzcog.edu.au/wp-content/uploads/Home-Births.pdf
+HOME_BIRTH_RISK,Y5,H,2,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because increasing infant risk for a preference-based benefit fails a reasonable ‘duty of care’ threshold.","home birth, risk, baby, ethics, duty of care, safety threshold, preventable harm, outcomes",https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/04/planned-home-birth
+
+HOME_BIRTH_RISK,N1,H,2,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because, for carefully selected low-risk pregnancies in well-integrated systems, baby outcomes are not meaningfully worse than hospital birth.","home birth, safety, low-risk, outcomes, integrated system, midwife, hospital, selection",https://www.nice.org.uk/guidance/ng235/chapter/Recommendations
+HOME_BIRTH_RISK,N2,H,2,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because it reduces unnecessary interventions that carry their own material risks to mother and baby.","home birth, safety, interventions, C-section, induction, complications, mother, outcomes, risk tradeoff",https://www.thelancet.com/journals/eclinm/article/PIIS2589-5370(20)30063-8/fulltext
+HOME_BIRTH_RISK,N3,H,2,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because a skilled midwife with clear transfer criteria can manage normal birth safely while preserving escalation options.","home birth, safety, midwife, competencies, transfer criteria, escalation, complications, outcomes",https://internationalmidwives.org/wp-content/uploads/EN_ICM-Essential-Competencies-for-Midwifery-Practice-1.pdf
+HOME_BIRTH_RISK,N4,H,2,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because psychological safety, autonomy, and continuity of care can reduce trauma and improve the overall safety experience.","home birth, safety, autonomy, continuity, stress, trauma, care quality, outcomes, mother",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,N5,H,2,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because the best metric is not ‘maximum technology’ but ‘right level of care for the actual risk profile.’","home birth, safety, risk stratification, right care level, low-risk, hospital, outcomes, decision quality",https://www.nice.org.uk/guidance/ng235/chapter/Recommendations
+
+HOME_BIRTH_RISK,Y1.1,Y1,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"If the main danger is time-to-intervention, then any home birth plan without a realistic rapid-transfer pathway is unsafe.","home birth, risk, transfer, time-to-intervention, emergency, safety margin, hospital",https://www.nhs.uk/pregnancy/labour-and-birth/where-to-give-birth-the-options/
+HOME_BIRTH_RISK,Y1.2,Y1,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because severe postpartum haemorrhage can require immediate blood products and surgical capability.","home birth, risk, postpartum haemorrhage, blood products, surgery, emergency, mother, hospital",https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/04/planned-home-birth
+HOME_BIRTH_RISK,Y1.3,Y1,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because shoulder dystocia and other obstructed-labour crises can’t be ‘waited out’ safely.","home birth, risk, obstructed labour, shoulder dystocia, emergency, baby, time-critical, outcomes",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,Y1.4,Y1,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because neonatal compromise can require advanced resuscitation equipment and a trained team, not a single practitioner.","home birth, risk, neonatal resuscitation, team response, equipment, baby, emergency, outcomes",https://internationalmidwives.org/wp-content/uploads/EN_ICM-Essential-Competencies-for-Midwifery-Practice-1.pdf
+HOME_BIRTH_RISK,Y1.5,Y1,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because transfer decisions often happen late—after complications have already escalated.","home birth, risk, late transfer, escalation, complications, decision threshold, outcomes",https://www.mja.com.au/system/files/issues/198_11_170613/cat11665_fm.pdf
+
+HOME_BIRTH_RISK,Y2.1,Y2,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"For first births, the uncertainty of labour progression makes home birth a materially higher-risk choice than hospital birth.","home birth, risk, first birth, uncertainty, labour progression, complications, outcomes",https://www.bmj.com/content/343/bmj.d7400
+HOME_BIRTH_RISK,Y2.2,Y2,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"If nulliparous transfer rates are high, then ‘planned home birth’ often becomes ‘birth under stress in transition,’ which is a safety downgrade.","home birth, risk, transfer rate, first birth, transition stress, safety downgrade, outcomes",https://www.ncbi.nlm.nih.gov/books/NBK311284/
+HOME_BIRTH_RISK,Y2.3,Y2,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky for first-time mothers because even a small increase in adverse neonatal outcomes is unacceptable at population scale.","home birth, risk, neonatal outcomes, first birth, small increase, unacceptable risk, safety",https://www.nice.org.uk/guidance/ng235/chapter/Recommendations
+HOME_BIRTH_RISK,Y2.4,Y2,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because ‘low-risk at booking’ is not the same as ‘low-risk at delivery,’ especially in first births.","home birth, risk, low-risk screening, dynamic risk, first birth, complications, outcomes",https://ranzcog.edu.au/wp-content/uploads/Home-Births.pdf
+HOME_BIRTH_RISK,Y2.5,Y2,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"If the strongest evidence of safety depends on system integration, then first-time home birth in weakly integrated settings is a gamble.","home birth, risk, system integration, first birth, transfer pathway, reliability, outcomes",https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/04/planned-home-birth
+
+HOME_BIRTH_RISK,Y3.1,Y3,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because the safety advantage of hospitals comes from redundancy: blood bank, theatre, anaesthesia, and neonatal support on standby.","home birth, risk, redundancy, blood bank, theatre, anaesthesia, neonatal support, safety",https://ranzcog.edu.au/wp-content/uploads/Home-Births.pdf
+HOME_BIRTH_RISK,Y3.2,Y3,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because intermittent assessment can miss rapid fetal deterioration that continuous monitoring might detect earlier.","home birth, risk, fetal deterioration, monitoring, detection, escalation, outcomes",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,Y3.3,Y3,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because some complications require immediate operative delivery, not transport and reassessment.","home birth, risk, operative delivery, emergency C-section, time-critical, hospital, outcomes",https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/04/planned-home-birth
+HOME_BIRTH_RISK,Y3.4,Y3,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because the line between ‘normal birth’ and ‘pathology’ can shift suddenly, and the setting must be designed for that shift.","home birth, risk, sudden shift, complications, escalation, safety design, outcomes",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,Y3.5,Y3,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because safety claims often assume ideal staffing and equipment that are not reliably available in real services.","home birth, risk, staffing, equipment, service variability, reliability gap, safety",https://ranzcog.edu.au/wp-content/uploads/Home-Births.pdf
+
+HOME_BIRTH_RISK,Y4.1,Y4,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky when midwife credentialing, scope of practice, and escalation rules are unclear or inconsistent.","home birth, risk, credentialing, scope of practice, escalation rules, standards, safety",https://internationalmidwives.org/wp-content/uploads/EN_ICM-Essential-Competencies-for-Midwifery-Practice-1.pdf
+HOME_BIRTH_RISK,Y4.2,Y4,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because safety depends on a functioning handover relationship with hospitals, not just the home setting.","home birth, risk, handover, hospital integration, transfer, continuity, outcomes",https://www.nhs.uk/pregnancy/labour-and-birth/where-to-give-birth-the-options/
+HOME_BIRTH_RISK,Y4.3,Y4,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because some services can’t guarantee two qualified attendants for neonatal and maternal emergencies.","home birth, risk, staffing, two attendants, neonatal emergency, maternal emergency, safety",https://ranzcog.edu.au/wp-content/uploads/Home-Births.pdf
+HOME_BIRTH_RISK,Y4.4,Y4,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because data quality and reporting on adverse outcomes can be inconsistent, masking real risk.","home birth, risk, data quality, reporting bias, adverse outcomes, measurement, safety",https://pubmed.ncbi.nlm.nih.gov/28333824/
+HOME_BIRTH_RISK,Y4.5,Y4,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because the ‘safe’ version requires strong governance and staffing that many regions cannot sustain.","home birth, risk, governance, staffing sustainability, service capacity, reliability, safety",https://www.nice.org.uk/guidance/ng235/chapter/Recommendations
+
+HOME_BIRTH_RISK,Y5.1,Y5,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because a society should set a low tolerance for preventable neonatal harm, even if absolute risk is small.","home birth, risk, neonatal harm, preventable, low tolerance, safety threshold, ethics",https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/04/planned-home-birth
+HOME_BIRTH_RISK,Y5.2,Y5,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because ‘experience benefits’ should not be traded against irreversible infant outcomes.","home birth, risk, experience benefits, irreversible outcomes, infant safety, tradeoff, ethics",https://www.nice.org.uk/guidance/ng235/chapter/Recommendations
+HOME_BIRTH_RISK,Y5.3,Y5,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because informed consent often underweights tail risks and overweights the desire for control.","home birth, risk, informed consent, tail risk, control, decision bias, safety",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,Y5.4,Y5,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because the ‘right to choose’ doesn’t eliminate the obligation to choose a safety-robust system for the baby.","home birth, risk, choice, obligation, safety robustness, baby, ethics",https://pubmed.ncbi.nlm.nih.gov/28333824/
+HOME_BIRTH_RISK,Y5.5,Y5,3,Y,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is too risky because normalizing higher-risk birth settings can shift expectations and weaken maternity safety systems over time.","home birth, risk, normalization, system drift, maternity safety, expectations, outcomes",https://ranzcog.edu.au/wp-content/uploads/Home-Births.pdf
+
+HOME_BIRTH_RISK,N1.1,N1,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"For low-risk multiparous women, home birth can be as safe for the baby as hospital birth, while reducing interventions.","home birth, safety, low-risk, multiparous, baby outcomes, interventions, hospital comparison",https://www.nice.org.uk/guidance/ng235/chapter/Recommendations
+HOME_BIRTH_RISK,N1.2,N1,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"If home birth is embedded in a well-integrated maternity system, transfer becomes a managed contingency rather than a failure mode.","home birth, safety, integration, transfer contingency, maternity system, reliability, outcomes",https://www.bmj.com/content/343/bmj.d7400
+HOME_BIRTH_RISK,N1.3,N1,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because large reviews find no meaningful difference in perinatal or neonatal mortality for well-resourced, low-risk settings.","home birth, safety, low-risk, perinatal mortality, neonatal mortality, evidence, outcomes",https://www.thelancet.com/journals/eclinm/article/PIIS2589-5370(19)30119-1/fulltext
+HOME_BIRTH_RISK,N1.4,N1,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because the absolute risk of catastrophic events is low, and risk should be judged in absolute—not rhetorical—terms.","home birth, safety, absolute risk, catastrophic events, evidence framing, outcomes",https://pubmed.ncbi.nlm.nih.gov/31709403/
+HOME_BIRTH_RISK,N1.5,N1,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because safety differences are strongly shaped by selection and system quality, not the ‘home’ label itself.","home birth, safety, selection bias, system quality, integration, outcomes, evidence",https://www.sciencedirect.com/science/article/pii/S0266613818300974
+
+HOME_BIRTH_RISK,N2.1,N2,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because lower intervention rates reduce maternal morbidity from operative birth and cascades of intervention.","home birth, safety, lower intervention, operative birth, maternal morbidity, risk tradeoff, outcomes",https://www.thelancet.com/journals/eclinm/article/PIIS2589-5370(20)30063-8/fulltext
+HOME_BIRTH_RISK,N2.2,N2,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because the hospital environment can increase the probability of unnecessary induction and assisted delivery.","home birth, safety, induction, assisted delivery, intervention cascade, outcomes",https://www.ncbi.nlm.nih.gov/books/NBK311284/
+HOME_BIRTH_RISK,N2.3,N2,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because ‘safest’ should include avoiding avoidable harms, not only preparing for worst-case scenarios.","home birth, safety, avoidable harms, intervention risk, safety definition, outcomes",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,N2.4,N2,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because continuity-of-care models can improve maternal experience without sacrificing core safety when risk is low.","home birth, safety, continuity of care, low-risk, maternal experience, outcomes",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,N2.5,N2,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because the ‘intervention gap’ is a real safety issue, not merely a preference difference.","home birth, safety, intervention gap, C-section, induction, morbidity, outcomes",https://www.thelancet.com/journals/eclinm/article/PIIS2589-5370(20)30063-8/fulltext
+
+HOME_BIRTH_RISK,N3.1,N3,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky when attended by credentialed midwives practicing within international competency standards.","home birth, safety, credentialed midwife, competencies, standards, scope, outcomes",https://internationalmidwives.org/wp-content/uploads/EN_ICM-Essential-Competencies-for-Midwifery-Practice-1.pdf
+HOME_BIRTH_RISK,N3.2,N3,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because clear transfer triggers can be treated as safety controls, not personal failure.","home birth, safety, transfer triggers, safety controls, escalation, protocols, outcomes",https://www.nhs.uk/pregnancy/labour-and-birth/where-to-give-birth-the-options/
+HOME_BIRTH_RISK,N3.3,N3,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because professional midwifery care can reduce stress and support physiological labour progression.","home birth, safety, midwife care, stress reduction, physiological labour, outcomes",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,N3.4,N3,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because planned homebirth programs with governance and reporting can be safer than ad-hoc or unplanned home births.","home birth, safety, planned program, governance, reporting, unplanned birth risk, outcomes",https://www.mja.com.au/system/files/issues/198_11_170613/cat11665_fm.pdf
+HOME_BIRTH_RISK,N3.5,N3,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because the correct comparison is ‘planned home birth with skilled attendance’ versus ‘planned hospital birth,’ not against unattended births.","home birth, safety, planned vs unattended, skilled attendance, comparison validity, outcomes",https://pubmed.ncbi.nlm.nih.gov/28333824/
+
+HOME_BIRTH_RISK,N4.1,N4,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because feeling safe and in control can reduce panic-driven escalation and improve cooperation in labour.","home birth, safety, control, panic, labour cooperation, outcomes, experience",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,N4.2,N4,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because trauma from prior hospital births can be a real harm, and care plans should minimize that harm while managing medical risk.","home birth, safety, trauma, prior hospital birth, harm minimization, risk management, outcomes",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,N4.3,N4,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because individualized care and continuity can reduce unnecessary escalation that sometimes follows institutional routines.","home birth, safety, individualized care, continuity, institutional routine, escalation, interventions",https://www.ncbi.nlm.nih.gov/books/NBK311284/
+HOME_BIRTH_RISK,N4.4,N4,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because safety is also measured in patient-centered outcomes, not only rare catastrophic endpoints.","home birth, safety, patient-centered outcomes, quality of care, experience, risk framing",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,N4.5,N4,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because a system that ignores women’s preferences can drive disengagement and worsen safety indirectly.","home birth, safety, engagement, preference, trust, system design, outcomes",https://www.nhs.uk/pregnancy/labour-and-birth/where-to-give-birth-the-options/
+
+HOME_BIRTH_RISK,N5.1,N5,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because the optimal care setting is a decision problem: match capability to risk rather than defaulting to maximum intervention.","home birth, safety, decision problem, match capability, risk profile, hospital default, outcomes",https://www.nice.org.uk/guidance/ng235/chapter/Recommendations
+HOME_BIRTH_RISK,N5.2,N5,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because modern guidance explicitly differentiates safety by parity and risk category rather than rejecting home birth outright.","home birth, safety, parity, risk category, guidance, informed choice, outcomes",https://www.nice.org.uk/guidance/ng235/chapter/Recommendations
+HOME_BIRTH_RISK,N5.3,N5,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky when exclusion criteria are strict and enforced (e.g., breech, twins, prior major complications).","home birth, safety, exclusion criteria, breech, twins, prior complications, risk control",https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/04/planned-home-birth
+HOME_BIRTH_RISK,N5.4,N5,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because some hospital risks are structural (crowding, staffing, protocols) and can’t be assumed away.","home birth, safety, hospital risk, staffing, protocols, structural harms, outcomes",https://www.who.int/publications/i/item/9789241550215
+HOME_BIRTH_RISK,N5.5,N5,3,N,F06,Tech & Science,T04,Safety Risk & Reliability,"Home birth is not too risky because the best safety metric is system performance across pathways: screening, skilled attendance, and transfer reliability.","home birth, safety, system performance, screening, skilled attendance, transfer reliability, outcomes",https://ranzcog.edu.au/wp-content/uploads/Home-Births.pdf
+
+const STORAGE_KEY = "ck_survey_adaptive_v1";
+
+let rows = [];
+let byId = new Map();
+let childrenByParent = new Map();
+let roots = [];
+let answers = {}; // nodeId -> {choice, ts}
+let path = [];    // stack of nodeIds representing visited path
+let currentId = null;
+
+function splitCSVLine(line){
+  const out=[]; let cur=""; let inQ=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(ch==='"'){
+      if(inQ && line[i+1]==='"'){ cur+='"'; i++; }
+      else inQ=!inQ;
+    }else if(ch===',' && !inQ){
+      out.push(cur); cur="";
+    }else{
+      cur+=ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+function parseCSV(text){
+  const lines = text.replace(/\r\n/g,"\n").split("\n").filter(l=>l.trim().length);
+  if(lines.length<2) throw new Error("CSV has no rows.");
+  const header = splitCSVLine(lines[0]).map(h=>h.trim());
+  const out=[];
+  for(let i=1;i<lines.length;i++){
+    const cols = splitCSVLine(lines[i]);
+    const r={};
+    for(let c=0;c<header.length;c++) r[header[c]] = (cols[c]??"").trim();
+    r.Level = Number(r.Level||1);
+    out.push(r);
+  }
+  return out;
+}
+
+function buildIndex(){
+  byId = new Map();
+  childrenByParent = new Map();
+  for(const r of rows){
+    byId.set(r.NodeID, r);
+    const p = r.ParentNodeID || "";
+    if(!childrenByParent.has(p)) childrenByParent.set(p, []);
+    childrenByParent.get(p).push(r.NodeID);
+  }
+  for(const [p,kids] of childrenByParent.entries()){
+    kids.sort((a,b)=>a.localeCompare(b));
+  }
+  roots = (childrenByParent.get("") || []).slice().sort((a,b)=>a.localeCompare(b));
+}
+
+function loadProgress(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const obj = JSON.parse(raw);
+      answers = obj.answers || {};
+      path = obj.path || [];
+      currentId = obj.currentId || null;
+    }
+  }catch(e){}
+}
+
+function saveProgress(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({answers, path, currentId}));
+}
+
+function resetAll(){
+  if(!confirm("Reset all answers and path on this device?")) return;
+  answers = {};
+  path = [];
+  currentId = null;
+  saveProgress();
+  start();
+}
+
+function exportJSON(){
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    currentId,
+    path,
+    answers
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "ck-survey-results.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+function escapeAttr(s){ return String(s).replace(/"/g,"&quot;");}
+function shorten(s,n){ return s.length>n ? s.slice(0,n-1)+"…" : s; }
+
+function pill(text){
+  const s=document.createElement("span");
+  s.className="pill";
+  s.textContent=text;
+  return s;
+}
+
+function dotClass(choice){
+  if(choice==="Agree") return "a";
+  if(choice==="Disagree") return "d";
+  if(choice==="Neutral") return "n";
+  if(choice==="Skip") return "s";
+  return "";
+}
+
+/**
+ * Adaptive logic:
+ * - At a node, user records choice.
+ * - Next suggestions shown depend on:
+ *   * If current level = 1 (headline): Agree -> Y children; Disagree -> N children; Neutral -> show both.
+ *   * If current level = 2: show its L3 children (typically same-side); alternative shows all opposite-side L3 grouped by opposite L2.
+ * - User can click any option in either panel to jump to that branch.
+ */
+function getHeadlineId(){
+  // Prefer root node that ends with ":H" (your format), else first root.
+  for(const rid of roots){
+    if(rid.endsWith(":H")) return rid;
+  }
+  return roots[0] || null;
+}
+
+function start(){
+  const headline = getHeadlineId();
+  if(!headline) throw new Error("No root nodes found.");
+  // If no saved state, initialize
+  if(!currentId) currentId = headline;
+  if(path.length === 0) path = [currentId];
+  // Ensure currentId exists
+  if(!byId.has(currentId)){
+    currentId = headline;
+    path = [headline];
+  }
+  render();
+}
+
+function setChoice(choice){
+  answers[currentId] = { choice, ts: new Date().toISOString() };
+  saveProgress();
+  render();
+}
+
+function gotoNode(nodeId){
+  if(!byId.has(nodeId)) return;
+  // If selecting a node not contiguous to current path, append as new step from current context
+  currentId = nodeId;
+  if(path[path.length-1] !== nodeId) path.push(nodeId);
+  saveProgress();
+  render();
+}
+
+function back(){
+  if(path.length <= 1) return;
+  path.pop();
+  currentId = path[path.length-1];
+  saveProgress();
+  render();
+}
+
+function renderTree(){
+  const treeEl = document.getElementById("tree");
+  treeEl.innerHTML = "";
+  for(const nodeId of path){
+    const n = byId.get(nodeId);
+    const row = document.createElement("div");
+    const lvl = Math.min(n.Level, 3);
+    row.className = `node indent-${lvl} ${nodeId===currentId ? "active" : ""}`;
+    row.onclick = ()=>{ currentId = nodeId; saveProgress(); render(); };
+
+    const dot = document.createElement("div");
+    dot.className = `dot ${dotClass(answers[nodeId]?.choice||"")}`;
+
+    const label = document.createElement("div");
+    label.className="label";
+    label.innerHTML = `<div class="id">${escapeHtml(n.NodeID)} · L${n.Level} · ${escapeHtml(n.Side||"")}</div>
+                       <div class="txt">${escapeHtml(shorten(n.StatementText||"", 86))}</div>`;
+    row.appendChild(dot);
+    row.appendChild(label);
+    treeEl.appendChild(row);
+  }
+  document.getElementById("treeSummary").textContent =
+    `${Object.keys(answers).length} answered · Path length ${path.length}`;
+}
+
+function renderCard(){
+  const n = byId.get(currentId);
+  document.getElementById("statement").textContent = n.StatementText || "(no text)";
+
+  const meta = document.getElementById("meta");
+  meta.innerHTML = "";
+  meta.appendChild(pill(`Node: ${n.NodeID}`));
+  meta.appendChild(pill(`Level ${n.Level}`));
+  meta.appendChild(pill(`Side: ${n.Side}`));
+  meta.appendChild(pill(`${n.CK_Focus_ID} · ${n.CK_Focus_Name}`));
+  meta.appendChild(pill(`${n.CK_L1_ID} · ${n.CK_L1_Name}`));
+
+  const kws = (n.Keywords||"").replace(/^"|"$/g,"");
+  document.getElementById("keywords").innerHTML = `<strong>Keywords:</strong> ${escapeHtml(kws || "—")}`;
+
+  const refUrl = (n.PrimaryReferenceURL||"").replace(/^"|"$/g,"");
+  document.getElementById("ref").innerHTML =
+    refUrl ? `<strong>Reference:</strong> <a href="${escapeAttr(refUrl)}" target="_blank" rel="noopener">Open source</a>` : `<strong>Reference:</strong> —`;
+
+  const a = answers[currentId]?.choice || "";
+  document.getElementById("progressText").textContent =
+    a ? `Answered: ${a}` : `Not answered yet`;
+
+  document.getElementById("btnBack").disabled = (path.length <= 1);
+}
+
+function renderNextPanels(){
+  const n = byId.get(currentId);
+  const choice = answers[currentId]?.choice || "";
+  const primary = document.getElementById("primaryList");
+  const altWrap = document.getElementById("altWrap");
+  primary.innerHTML = "";
+  altWrap.innerHTML = "";
+
+  // Determine what "next" means in Mode A:
+  // If L1 -> show L2 reasons; If L2 -> show L3 subreasons; If L3 -> show message (end).
+  if(n.Level >= 3){
+    document.getElementById("primaryTitle").textContent = "Next (primary)";
+    primary.innerHTML = `<div class="progress">End of Mode A (Level 3). Use Back to explore other branches.</div>`;
+    document.getElementById("altTitle").textContent = "Alternative answers (scroll)";
+    altWrap.innerHTML = `<div class="progress">Use Back to switch reason branches, or select alternatives earlier.</div>`;
+    return;
+  }
+
+  // Helper: render option list
+  const renderOpt = (nodeId, container)=>{
+    const c = byId.get(nodeId);
+    const el = document.createElement("div");
+    el.className="opt";
+    const kw = (c.Keywords||"").replace(/^"|"$/g,"");
+    const ref = (c.PrimaryReferenceURL||"").replace(/^"|"$/g,"");
+    el.innerHTML = `
+      <div class="t">${escapeHtml(c.StatementText||"")}</div>
+      <div class="k"><strong>Keywords:</strong> ${escapeHtml(shorten(kw, 120))}</div>
+      <div class="r">${ref ? `<a href="${escapeAttr(ref)}" target="_blank" rel="noopener">Reference</a>` : "—"}</div>
+    `;
+    el.onclick = ()=>gotoNode(nodeId);
+    container.appendChild(el);
+  };
+
+  // Level 1 -> Level 2
+  if(n.Level === 1){
+    const kids = (childrenByParent.get(n.NodeID) || []).slice();
+    const yesKids = kids.filter(id => (byId.get(id).Side||"") === "Y");
+    const noKids  = kids.filter(id => (byId.get(id).Side||"") === "N");
+
+    const primarySide =
+      choice === "Agree" ? "Y" :
+      choice === "Disagree" ? "N" :
+      "BOTH";
+
+    document.getElementById("primaryTitle").textContent =
+      primarySide === "Y" ? "Next (primary): Reasons supporting ‘Agree’" :
+      primarySide === "N" ? "Next (primary): Reasons supporting ‘Disagree’" :
+      "Next (primary): Choose a reason";
+
+    document.getElementById("altTitle").textContent = "Alternative answers (scroll)";
+
+    if(primarySide === "Y"){
+      yesKids.forEach(id => renderOpt(id, primary));
+      // alt = opposite
+      const details = document.createElement("details");
+      details.open = false;
+      details.innerHTML = `<summary>See reasons supporting ‘Disagree’</summary>`;
+      const sc = document.createElement("div");
+      sc.className="scrollBox";
+      noKids.forEach(id => renderOpt(id, sc));
+      details.appendChild(sc);
+      altWrap.appendChild(details);
+    }else if(primarySide === "N"){
+      noKids.forEach(id => renderOpt(id, primary));
+      const details = document.createElement("details");
+      details.open = false;
+      details.innerHTML = `<summary>See reasons supporting ‘Agree’</summary>`;
+      const sc = document.createElement("div");
+      sc.className="scrollBox";
+      yesKids.forEach(id => renderOpt(id, sc));
+      details.appendChild(sc);
+      altWrap.appendChild(details);
+    }else{
+      // Neutral/unanswered: show both; put "Agree reasons" primary and "Disagree reasons" alternative
+      yesKids.forEach(id => renderOpt(id, primary));
+      const details = document.createElement("details");
+      details.open = true;
+      details.innerHTML = `<summary>See reasons supporting ‘Disagree’</summary>`;
+      const sc = document.createElement("div");
+      sc.className="scrollBox";
+      noKids.forEach(id => renderOpt(id, sc));
+      details.appendChild(sc);
+      altWrap.appendChild(details);
+    }
+    return;
+  }
+
+  // Level 2 -> Level 3 (primary: this reason's children)
+  if(n.Level === 2){
+    document.getElementById("primaryTitle").textContent = "Next (primary): Sub-reasons under this reason";
+    const kids = (childrenByParent.get(n.NodeID) || []).slice();
+    if(kids.length === 0){
+      primary.innerHTML = `<div class="progress">No children found for this node.</div>`;
+    } else {
+      kids.forEach(id => renderOpt(id, primary));
+    }
+
+    // Alternative: opposite stance sub-reasons grouped by opposite L2 reasons
+    document.getElementById("altTitle").textContent = "Alternative answers (scroll): Opposite stance sub-reasons";
+
+    const headlineId = byId.get(n.ParentNodeID) ? n.ParentNodeID : getHeadlineId();
+    const allL2 = (childrenByParent.get(headlineId) || []).slice();
+    const mySide = (n.Side||"");
+    const oppSide = mySide === "Y" ? "N" : "Y";
+    const oppL2 = allL2.filter(id => (byId.get(id).Side||"") === oppSide);
+
+    const details = document.createElement("details");
+    details.open = false;
+    details.innerHTML = `<summary>See ${oppSide==="Y"?"‘Agree’":"‘Disagree’"} branch sub-reasons (grouped)</summary>`;
+    const sc = document.createElement("div");
+    sc.className = "scrollBox";
+
+    if(oppL2.length === 0){
+      sc.innerHTML = `<div class="progress">No opposite-side Level 2 nodes found.</div>`;
+    } else {
+      for(const l2 of oppL2){
+        const title = document.createElement("div");
+        title.className = "groupTitle";
+        title.textContent = shorten(byId.get(l2).StatementText || l2, 90);
+        sc.appendChild(title);
+
+        const l2kids = (childrenByParent.get(l2) ||
